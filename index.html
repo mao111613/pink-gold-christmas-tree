@@ -1,0 +1,2298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a060b">
+<title>粉金星河圣诞树 · Pink &amp; Gold Galaxy Christmas Tree</title>
+<meta name="description" content="Interactive 3D particle Christmas tree — pink and gold galaxy, silk ribbons, golden star, snowfall and bloom.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --gold:#ffd7a3;
+    --gold-deep:#f3b77f;
+    --pink:#ff9fce;
+    --cream:#f6e6da;
+    --ink:#080409;
+    --glass:rgba(26,15,23,.55);
+    --line:rgba(255,214,170,.15);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    overflow:hidden;
+    background:
+      radial-gradient(120% 80% at 50% 115%, #170a12 0%, #0a060b 45%, #050308 100%);
+    color:var(--cream);
+    font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    user-select:none;
+  }
+  #scene{
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    display:block;
+    touch-action:none;
+    cursor:grab;
+    outline:none;
+  }
+  #scene.dragging{cursor:grabbing;}
+  #scene.flash{animation:flash .45s ease-out;}
+  @keyframes flash{0%{filter:brightness(1.55)}100%{filter:brightness(1)}}
+
+  /* ---------- brand ---------- */
+  .brand{
+    position:fixed; top:clamp(16px,3vh,30px); right:clamp(16px,3vw,36px);
+    z-index:12; display:flex; flex-direction:column; align-items:flex-end; gap:5px;
+    pointer-events:none; opacity:.72; transition:opacity .6s ease;
+  }
+  .brand .row{display:flex; align-items:center; gap:9px;}
+  .brand .mark{color:var(--gold); font-size:13px; line-height:1; text-shadow:0 0 14px rgba(255,190,120,.75);}
+  .brand .en{font-size:10.5px; letter-spacing:.34em; color:rgba(255,225,200,.82); text-transform:uppercase;}
+  .brand .cn{font-size:10px; letter-spacing:.22em; color:rgba(255,215,195,.40);}
+
+  /* ---------- hud ---------- */
+  .hud{
+    position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom));
+    transform:translateX(-50%); z-index:30;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    width:max-content; max-width:calc(100vw - 20px);
+    transition:opacity .55s ease;
+  }
+  .bar{
+    display:flex; align-items:center; gap:3px;
+    padding:6px;
+    border-radius:999px;
+    background:linear-gradient(180deg, rgba(45,25,38,.64), rgba(15,9,15,.78));
+    border:1px solid var(--line);
+    box-shadow:0 22px 60px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.03) inset, 0 0 40px rgba(255,150,190,.045);
+    backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    max-width:100%; overflow:auto; scrollbar-width:none;
+  }
+  .bar::-webkit-scrollbar{display:none;}
+  .btn{
+    appearance:none; border:0; background:transparent; color:rgba(246,230,218,.86);
+    font:inherit; font-size:12.5px; letter-spacing:.05em;
+    padding:9px 13px; border-radius:999px;
+    display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+    cursor:pointer; transition:background .18s ease, color .18s ease, transform .12s ease, box-shadow .2s ease;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn svg{width:14px; height:14px; opacity:.78; flex:none;}
+  .btn:hover{background:rgba(255,205,160,.10); color:#ffe9cf;}
+  .btn:active{transform:scale(.965);}
+  .btn:focus-visible{outline:1px solid rgba(255,215,170,.55); outline-offset:2px;}
+  .btn.on{
+    color:#2a1620;
+    background:linear-gradient(180deg,#ffdcae,#f2b284);
+    box-shadow:0 0 22px rgba(255,185,135,.32), 0 1px 0 rgba(255,255,255,.5) inset;
+  }
+  .btn.on svg{opacity:.72;}
+  .btn .dot{
+    width:5px; height:5px; border-radius:50%;
+    background:currentColor; opacity:.55;
+  }
+  .btn.on .dot{opacity:1; box-shadow:0 0 7px rgba(60,20,20,.55);}
+  .sep{width:1px; height:17px; margin:0 4px; background:linear-gradient(180deg,transparent,rgba(255,215,170,.22),transparent); flex:none;}
+
+  .hint{
+    font-size:11px; letter-spacing:.13em; color:rgba(255,221,201,.42);
+    text-align:center; padding:0 8px; line-height:1.7;
+    transition:opacity .9s ease, transform .9s ease;
+  }
+  .hint.hidden{opacity:0; transform:translateY(4px);}
+  .hint b{color:rgba(255,231,210,.72); font-weight:500;}
+
+  body.idle .hud{opacity:.3;}
+  body.idle .brand{opacity:.3;}
+  .hud:hover, body.idle .hud:hover{opacity:1;}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:calc(max(16px,env(safe-area-inset-bottom)) + 74px);
+    transform:translate(-50%, 8px);
+    z-index:40; pointer-events:none;
+    font-size:12px; letter-spacing:.08em; color:#ffe7d0;
+    padding:9px 18px; border-radius:999px;
+    background:rgba(28,15,25,.82);
+    border:1px solid rgba(255,214,170,.18);
+    box-shadow:0 12px 40px rgba(0,0,0,.5);
+    opacity:0; transition:opacity .3s ease, transform .3s ease;
+    backdrop-filter:blur(10px);
+    white-space:nowrap;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0);}
+
+  /* ---------- help ---------- */
+  .help-wrap{
+    position:fixed; inset:0; z-index:60;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    background:rgba(5,3,7,.55);
+    backdrop-filter:blur(4px);
+    opacity:0; pointer-events:none; transition:opacity .3s ease;
+  }
+  .help-wrap.show{opacity:1; pointer-events:auto;}
+  .help{
+    width:min(520px, 100%);
+    border-radius:20px;
+    background:linear-gradient(165deg, rgba(43,24,37,.94), rgba(14,8,14,.96));
+    border:1px solid rgba(255,214,170,.16);
+    box-shadow:0 40px 100px rgba(0,0,0,.7), 0 0 60px rgba(255,140,190,.06);
+    padding:26px 28px 22px;
+    transform:translateY(8px) scale(.99);
+    transition:transform .3s ease;
+  }
+  .help-wrap.show .help{transform:none;}
+  .help h2{
+    margin:0 0 4px; font-size:17px; font-weight:500; letter-spacing:.12em; color:#ffe3c4;
+    display:flex; align-items:center; gap:10px;
+  }
+  .help h2 .mark{color:var(--pink); font-size:13px;}
+  .help .sub{font-size:11px; letter-spacing:.16em; color:rgba(255,215,195,.38); margin-bottom:18px;}
+  .keys{display:grid; grid-template-columns:1fr 1fr; gap:9px 20px;}
+  .keys div{display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12.5px; color:rgba(246,230,218,.78); padding:5px 0; border-bottom:1px solid rgba(255,255,255,.045);}
+  kbd{
+    font-family:inherit; font-size:10.5px; letter-spacing:.06em;
+    color:#ffdcb6; background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,215,170,.18); border-bottom-color:rgba(255,215,170,.28);
+    padding:3px 7px; border-radius:6px; white-space:nowrap;
+  }
+  .help .foot{margin-top:18px; font-size:10.5px; line-height:1.75; color:rgba(255,215,195,.34); letter-spacing:.04em;}
+  .help .close{
+    position:absolute; top:14px; right:16px; border:0; background:transparent; color:rgba(255,230,210,.55);
+    font-size:20px; width:34px; height:34px; border-radius:50%; cursor:pointer;
+  }
+  .help .close:hover{background:rgba(255,255,255,.06); color:#ffe7cd;}
+
+  /* ---------- loading ---------- */
+  .loading{
+    position:fixed; inset:0; z-index:100;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    background:
+      radial-gradient(70% 55% at 50% 42%, rgba(72,26,50,.42), transparent 70%),
+      radial-gradient(120% 90% at 50% 112%, #1b0a14 0%, #0a0509 55%, #050308 100%);
+    transition:opacity .9s ease;
+  }
+  .loading.hide{opacity:0; pointer-events:none;}
+  .loading .star{
+    font-size:38px; color:#ffd9a8; line-height:1;
+    text-shadow:0 0 26px rgba(255,190,130,.85), 0 0 70px rgba(255,120,180,.45);
+    animation:breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes breathe{0%,100%{opacity:.55; transform:scale(.94)}50%{opacity:1; transform:scale(1.05)}}
+  .loading .title{
+    margin-top:20px;
+    font-family:"Segoe Script","Snell Roundhand","Apple Chancery","Brush Script MT",cursive;
+    font-style:italic; font-size:clamp(30px,5vw,46px);
+    color:#ffe9d6;
+    text-shadow:0 0 32px rgba(255,170,150,.30);
+    letter-spacing:.01em;
+  }
+  .loading .sub{margin-top:10px; font-size:10.5px; letter-spacing:.36em; color:rgba(255,214,190,.42); text-transform:uppercase;}
+  .loading .track{
+    margin-top:28px; width:190px; height:2px; border-radius:2px; overflow:hidden;
+    background:rgba(255,215,180,.12);
+  }
+  .loading .fill{
+    height:100%; width:0%;
+    background:linear-gradient(90deg,#ff9fce,#ffd7a3);
+    box-shadow:0 0 12px rgba(255,170,140,.7);
+    transition:width .35s ease;
+  }
+  .loading .step{margin-top:12px; font-size:10.5px; letter-spacing:.16em; color:rgba(255,215,195,.4); height:14px;}
+
+  .fatal{
+    position:fixed; inset:0; z-index:120; display:none;
+    align-items:center; justify-content:center; padding:30px;
+    background:#07040a; text-align:center;
+  }
+  .fatal.show{display:flex;}
+  .fatal .box{max-width:460px;}
+  .fatal h1{font-size:18px; font-weight:500; color:#ffd9b0; letter-spacing:.08em; margin:0 0 12px;}
+  .fatal p{font-size:13px; line-height:1.9; color:rgba(255,230,215,.66); margin:0;}
+  .fatal code{font-family:ui-monospace,Consolas,monospace; font-size:11px; color:#ffb7d6; word-break:break-all;}
+
+  @media (max-width:700px){
+    .brand{display:none;}
+    .btn{padding:9px 10px; font-size:12px;}
+    .btn .lbl{display:none;}
+    .btn.wide .lbl{display:inline;}
+    .bar{gap:1px;}
+    .sep{margin:0 2px;}
+    .hint{display:none;}
+    .toast{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 68px);}
+  }
+  @media (max-width:480px){
+    .keys{grid-template-columns:1fr;}
+    .help{padding:24px 20px 18px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .loading .star{animation:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Interactive pink and gold particle Christmas tree"></canvas>
+
+<div class="brand" aria-hidden="true">
+  <div class="row"><span class="mark">✦</span><span class="en">Pink &amp; Gold</span></div>
+  <div class="cn">星 河 圣 诞 树</div>
+</div>
+
+<div class="hud" id="hud">
+  <div class="hint" id="hint">
+    <b>拖动</b> 环绕 &nbsp;·&nbsp; <b>滚轮 / 双指</b> 缩放 &nbsp;·&nbsp; <b>空格</b> 自动旋转 &nbsp;·&nbsp; <b>R</b> 重置 &nbsp;·&nbsp; <b>S</b> 截图 &nbsp;·&nbsp; <b>H</b> 帮助
+  </div>
+  <div class="bar" role="toolbar" aria-label="场景控制">
+    <button class="btn on" data-action="auto" title="自动旋转（空格）" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.2A8.5 8.5 0 1 1 17.8 5"/><path d="M20.5 3.6v7.2h-7.2"/></svg>
+      <span class="dot"></span><span class="lbl">自动旋转</span>
+    </button>
+    <button class="btn" data-action="reset" title="重置视角（R）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><path d="M12 2.4v2.8M12 18.8v2.8M2.4 12h2.8M18.8 12h2.8"/></svg>
+      <span class="lbl">重置</span>
+    </button>
+    <button class="btn" data-action="shot" title="保存截图（S）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="18" height="13.5" rx="2.4"/><circle cx="12" cy="13.2" r="3.7"/><path d="M8.4 6.5 9.8 4h4.4l1.4 2.5"/></svg>
+      <span class="lbl">截图</span>
+    </button>
+    <div class="sep"></div>
+    <button class="btn" data-action="quality" title="切换画质">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 18.5V10M9.3 18.5V5.5M14.7 18.5v-6.2M20 18.5v-9.4"/></svg>
+      <span class="lbl">画质</span><span id="qLabel">中</span>
+    </button>
+    <button class="btn" data-action="full" title="全屏（F）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.2V4h5.2M19.9 9.2V4h-5.2M4 14.8V20h5.2M19.9 14.8V20h-5.2"/></svg>
+      <span class="lbl">全屏</span>
+    </button>
+    <div class="sep"></div>
+    <button class="btn" data-action="help" title="帮助（H）" aria-label="帮助">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M9.4 9.1a2.7 2.7 0 1 1 3.9 2.5c-.7.35-1.1.95-1.1 1.7v.5"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="help-wrap" id="helpWrap">
+  <div class="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <button class="close" data-action="close-help" aria-label="关闭">×</button>
+    <h2 id="helpTitle"><span class="mark">✦</span>粉金星河圣诞树</h2>
+    <div class="sub">PINK &amp; GOLD GALAXY · INTERACTIVE 3D</div>
+    <div class="keys">
+      <div><span>环绕视角</span><kbd>拖动</kbd></div>
+      <div><span>缩放</span><kbd>滚轮 / 双指</kbd></div>
+      <div><span>自动旋转</span><kbd>Space</kbd></div>
+      <div><span>重置视角</span><kbd>R</kbd></div>
+      <div><span>保存截图</span><kbd>S</kbd></div>
+      <div><span>全屏</span><kbd>F</kbd></div>
+      <div><span>亮度 − / +</span><kbd>− / =</kbd></div>
+      <div><span>辉光 − / +</span><kbd>[ / ]</kbd></div>
+      <div><span>帮助</span><kbd>H</kbd></div>
+      <div><span>关闭</span><kbd>Esc</kbd></div>
+    </div>
+    <div class="foot">
+      约 37 万颗实时粒子：金色星环、粉金丝带、珍珠灯球、五角星与漫天飞雪。<br>
+      几何与配色参考 <em>zhufeng13579-lab / Pink-Gold-Christmas-Tree</em>，重制为纯 WebGL2 单文件版本。
+    </div>
+  </div>
+</div>
+
+<div class="loading" id="loading">
+  <div class="star">✦</div>
+  <div class="title">Merry Christmas</div>
+  <div class="sub">Pink &amp; Gold Galaxy</div>
+  <div class="track"><div class="fill" id="loadFill"></div></div>
+  <div class="step" id="loadStep">正在点亮星河…</div>
+</div>
+
+<div class="fatal" id="fatal">
+  <div class="box">
+    <h1>无法点亮这片星河</h1>
+    <p id="fatalMsg">当前浏览器不支持 WebGL2。<br>请使用最新版 Chrome / Edge / Safari 打开。</p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   SCENE DATA GENERATOR  —  pure JS, no DOM
+   A faithful port of the reference Python generator
+   (purple_christmas_tree_fixed_layout.py).
+   Buffer layout per particle: x y z | r g b | size | phase | kind | speed
+   ===================================================================== */
+/* ==== SCENE-GENERATOR-START ==== */
+const TAU = Math.PI * 2;
+const QUALITY_SCALE = { low: 0.54, medium: 1.0, high: 1.65 };
+const RIBBON_BOTTOM = 0.88;
+const RIBBON_TOP = 9.50;
+const RIBBON_RADIUS = 3.72;
+const RIBBON_TURNS = 4.85;
+const RIBBON_SPAN = RIBBON_TOP - RIBBON_BOTTOM;
+
+/* --- deterministic RNG (mulberry32 + normal / beta / exponential) --- */
+class RNG {
+  constructor(seed) {
+    this.s = seed >>> 0;
+    this.spare = null;
+  }
+  next() {
+    let t = (this.s = (this.s + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  uniform(a, b) { return a + (b - a) * this.next(); }
+  normal(mu, sigma) {
+    if (this.spare !== null) {
+      const v = this.spare; this.spare = null;
+      return mu + sigma * v;
+    }
+    let u = 0, v = 0;
+    while (u <= 1e-12) u = this.next();
+    while (v <= 1e-12) v = this.next();
+    const mag = Math.sqrt(-2 * Math.log(u));
+    this.spare = mag * Math.sin(TAU * v);
+    return mu + sigma * mag * Math.cos(TAU * v);
+  }
+  exponential(scale) { return -Math.log(1 - this.next()) * scale; }
+  gamma(k) {
+    if (k < 1) return this.gamma(k + 1) * Math.pow(this.next(), 1 / k);
+    const d = k - 1 / 3;
+    const c = 1 / Math.sqrt(9 * d);
+    for (;;) {
+      let x, v;
+      do { x = this.normal(0, 1); v = 1 + c * x; } while (v <= 0);
+      v = v * v * v;
+      const u = this.next();
+      if (u < 1 - 0.0331 * x * x * x * x) return d * v;
+      if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+    }
+  }
+  beta(a, b) {
+    const x = this.gamma(a), y = this.gamma(b);
+    return x / (x + y);
+  }
+}
+
+function smoothstep01(x) {
+  x = Math.min(1, Math.max(0, x));
+  return x * x * (3 - 2 * x);
+}
+
+function pickColor(rng, cols, weights, out) {
+  let idx;
+  if (weights) {
+    let r = rng.next(), acc = 0;
+    idx = cols.length - 1;
+    for (let k = 0; k < cols.length; k++) {
+      acc += weights[k];
+      if (r <= acc) { idx = k; break; }
+    }
+  } else {
+    idx = (rng.next() * cols.length) | 0;
+  }
+  const j = rng.uniform(0.85, 1.15);
+  const c = cols[idx];
+  out[0] = c[0] * j; out[1] = c[1] * j; out[2] = c[2] * j;
+}
+
+function ribbonWidth(t) {
+  const rem = Math.max(1 - t, 0);
+  const base = (0.32 + 0.095 * Math.pow(Math.sin(t * TAU * 2.4 + 0.6), 2)) * Math.sqrt(rem);
+  return Math.min(base, (0.72 * RIBBON_SPAN / 0.90) * rem);
+}
+
+function crownTint(c, t) {
+  const f = smoothstep01((t - 0.78) / 0.17);
+  c[0] *= 1 + f * 0.18;
+  c[1] *= 1 - f * 0.035;
+  c[2] *= 1 - f * 0.62;
+  return c;
+}
+
+/* Arc-length parameterisation of the tapered helix. */
+function sampleHelix(rng, n, start = 0, end = 1) {
+  const N = 4097;
+  const cum = new Float64Array(N);
+  let px = 0, py = 0, pz = 0, total = 0;
+  for (let i = 0; i < N; i++) {
+    const t = start + (end - start) * i / (N - 1);
+    const rem = Math.max(1 - t, 0);
+    const r = RIBBON_RADIUS * Math.pow(rem, 0.90);
+    const a = TAU * RIBBON_TURNS * t + 0.35;
+    const x = r * Math.cos(a), y = r * Math.sin(a), z = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    if (i > 0) total += Math.hypot(x - px, y - py, z - pz);
+    cum[i] = total;
+    px = x; py = y; pz = z;
+  }
+  const out = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const u = rng.next() * total;
+    let lo = 0, hi = N - 1;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= u) lo = mid; else hi = mid;
+    }
+    const span = cum[hi] - cum[lo];
+    const f = span > 0 ? (u - cum[lo]) / span : 0;
+    out[k] = start + (end - start) * (lo + f) / (N - 1);
+  }
+  return out;
+}
+
+const RING_RADII = [2.0, 2.7, 3.5, 4.4, 5.4, 6.5, 7.7, 9.0, 10.4, 11.9, 13.5, 15.3];
+const RING_W = RING_RADII.map(r => Math.pow(r, 0.8));
+const RING_WSUM = RING_W.reduce((a, b) => a + b, 0);
+
+class SceneBuilder {
+  constructor(quality, seed) {
+    this.q = QUALITY_SCALE[quality] || 1;
+    this.seed = seed >>> 0;
+    this.rng = new RNG(this.seed);
+    this.rng2 = new RNG((Math.imul(this.seed, 1664525) + 1013904223) >>> 0);
+    this.blocks = [];
+    this.count = 0;
+  }
+  n(base) { return Math.max(0, Math.round(base * this.q)); }
+  add(n, kind, speed, fill) {
+    if (n <= 0) return;
+    const arr = new Float32Array(n * 10);
+    const fn = (typeof speed === 'function') ? speed : null;
+    for (let i = 0; i < n; i++) {
+      const o = i * 10;
+      fill(i, o, arr);
+      arr[o + 7] = this.rng.uniform(0, TAU);
+      arr[o + 8] = kind;
+      arr[o + 9] = fn ? fn(i) : speed;
+    }
+    this.blocks.push(arr);
+    this.count += n;
+  }
+}
+
+const LAYER_STEPS = [];
+function layer(label, build) { LAYER_STEPS.push({ label, build }); }
+
+/* 1 — broad broken golden orbits */
+layer('金色星环', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const gold = [[2.25, 1.78, 0.93], [1.62, 1.26, 0.63], [2.55, 2.14, 1.30]];
+  const gw = [0.42, 0.30, 0.28];
+  const pink = [[2.14, 1.28, 1.75], [1.72, 0.96, 1.49]];
+  b.add(b.n(84000), 0, 0, (i, o, a) => {
+    let r = rng.next() * RING_WSUM, rid = 0;
+    while (rid < RING_RADII.length - 1 && r > RING_W[rid]) { r -= RING_W[rid]; rid++; }
+    const base = RING_RADII[rid];
+    const ang = rng.uniform(0, TAU);
+    let rad = base + 0.075 * Math.sin(3 * ang + base * 0.8) + 0.04 * Math.sin(7 * ang - base);
+    rad += rng.normal(0, 0.10 + 0.007 * base);
+    pickColor(rng, gold, gw, C);
+    if (rid % 4 === 2) pickColor(rng, pink, null, C);
+    const broken = 0.30 + 0.70 * Math.pow(0.5 + 0.5 * Math.sin(ang * 3 + base * 0.76), 0.65);
+    const inner = Math.min(1, Math.max(0.18, (base - 1.0) / 4.3));
+    const k = broken * inner * rng.uniform(0.40, 1.10);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.normal(0.02, 0.035);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.050, 0.104);
+  });
+});
+
+/* 2 — fine grains across the whole disk */
+layer('星尘圆盘', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[1.48, 1.17, 0.62], [1.90, 1.49, 0.82], [1.65, 0.91, 1.38]];
+  const w = [0.40, 0.33, 0.27];
+  b.add(b.n(65000), 0, 0, (i, o, a) => {
+    const rad = Math.sqrt(rng.uniform(4.0, 16.6 * 16.6));
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.16, 0.62);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.normal(0.01, 0.05);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.044, 0.096);
+  });
+});
+
+/* 3 — four dusty spiral arms */
+layer('银河旋臂', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const gold = [[2.10, 1.68, 0.85], [2.55, 2.08, 1.16]];
+  const pink = [[2.15, 1.17, 1.69], [1.85, 1.13, 1.63]];
+  b.add(b.n(30000), 0, 0, (i, o, a) => {
+    const arm = (rng.next() * 4) | 0;
+    const rad = rng.uniform(2.5, 16);
+    const ang = arm * Math.PI / 2 + rad * 0.33 + rng.normal(0, 0.10);
+    pickColor(rng, gold, null, C);
+    if (arm === 1) pickColor(rng, pink, null, C);
+    const k = rng.uniform(0.18, 0.68);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.normal(0.04, 0.035);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.050, 0.102);
+  });
+});
+
+/* 4 — sparse bright star flares on the disk */
+layer('远处的星芒', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[3.65, 2.95, 1.65], [3.45, 2.72, 1.15], [3.65, 2.12, 2.83]];
+  const w = [0.45, 0.29, 0.26];
+  b.add(b.n(5000), 7, 0, (i, o, a) => {
+    const rad = Math.sqrt(rng.uniform(6.25, 256));
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, w, C);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.uniform(0.03, 0.12);
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = rng.uniform(0.09425, 0.21025);
+  });
+});
+
+/* 5 — warm fountain under the tree */
+layer('树底暖光', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[2.95, 2.06, 0.95], [3.2, 2.5, 1.3], [2.5, 1.5, 0.62]];
+  b.add(b.n(950), 7, 0, (i, o, a) => {
+    const rad = Math.abs(rng.normal(0.20, 0.11));
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, null, C);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.normal(0.40, 0.18);
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = rng.uniform(0.055, 0.11);
+  });
+  b.add(1, 6, 0, (i, o, a) => {
+    a[o] = 0; a[o + 1] = 0; a[o + 2] = 0.35;
+    a[o + 3] = 1.12; a[o + 4] = 0.68; a[o + 5] = 0.26;
+    a[o + 6] = 1.45;
+  });
+  b.add(1, 6, 0, (i, o, a) => {
+    a[o] = 0; a[o + 1] = 0; a[o + 2] = 0.39;
+    a[o + 3] = 2.4; a[o + 4] = 1.55; a[o + 5] = 0.72;
+    a[o + 6] = 0.52;
+  });
+});
+
+/* 6 — broad pearl-pink ribbon sheet */
+layer('粉色丝带', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const n = b.n(59000);
+  const ts = sampleHelix(rng, n);
+  const pal = [[2.65, 2.30, 2.48], [2.40, 1.88, 2.17], [2.15, 1.27, 1.69], [2.80, 2.58, 2.69]];
+  const w = [0.32, 0.30, 0.18, 0.20];
+  b.add(n, 1, 0, (i, o, a) => {
+    const t = ts[i];
+    const rem = Math.max(1 - t, 0);
+    const r0 = RIBBON_RADIUS * Math.pow(rem, 0.90);
+    const ang0 = TAU * RIBBON_TURNS * t + 0.35;
+    const z0 = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    const wid = ribbonWidth(t);
+    const across = rng.uniform(-1, 1);
+    const meridian = across * wid;
+    const slope = -0.90 * RIBBON_RADIUS / RIBBON_SPAN * Math.pow(Math.max(1 - t, 1e-4), -0.10);
+    const rad = r0 + meridian * slope + rng.normal(0, 0.040 * Math.sqrt(1 - t) + 0.002);
+    const z = z0 + meridian + rng.normal(0, 0.021 * Math.sqrt(1 - t) + 0.001);
+    pickColor(rng, pal, w, C);
+    crownTint(C, t);
+    const edge = 0.18 + 0.82 * Math.pow(Math.max(1 - across * across, 0), 0.7);
+    const sf = 0.40 + 0.60 * smoothstep01(t / 0.12);
+    const k = edge * sf;
+    a[o] = rad * Math.cos(ang0);
+    a[o + 1] = rad * Math.sin(ang0);
+    a[o + 2] = z;
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.055, 0.108);
+  });
+});
+
+/* 7 — fine bright threads inside the ribbon */
+layer('丝带高光', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const n = b.n(21000);
+  const ts = sampleHelix(rng, n);
+  const pal = [[3.05, 2.86, 2.96], [2.80, 2.46, 2.69], [3.2, 2.8, 2.96]];
+  const lanes = [-0.75, -0.28, 0.33, 0.78];
+  b.add(n, 2, 0, (i, o, a) => {
+    const t = ts[i];
+    const rem = Math.max(1 - t, 0);
+    const r0 = RIBBON_RADIUS * Math.pow(rem, 0.90);
+    const ang0 = TAU * RIBBON_TURNS * t + 0.35;
+    const z0 = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    const wid = ribbonWidth(t);
+    const across = lanes[(rng.next() * 4) | 0] + rng.normal(0, 0.11);
+    const rad = r0 - across * wid * 0.38 + rng.normal(0, 0.022 * Math.sqrt(1 - t) + 0.001);
+    const z = z0 + across * wid + rng.normal(0, 0.017 * Math.sqrt(1 - t) + 0.001);
+    pickColor(rng, pal, null, C);
+    crownTint(C, t);
+    const sf = 0.40 + 0.60 * smoothstep01(t / 0.12);
+    a[o] = rad * Math.cos(ang0);
+    a[o + 1] = rad * Math.sin(ang0);
+    a[o + 2] = z;
+    a[o + 3] = C[0] * sf; a[o + 4] = C[1] * sf; a[o + 5] = C[2] * sf;
+    a[o + 6] = rng.uniform(0.048, 0.092);
+  });
+});
+
+/* 8 — feathered pink dust falling off the ribbon */
+layer('飘落的星尘', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const n = b.n(24000);
+  const ts = sampleHelix(rng, n, 0, 0.94);
+  const pal = [[1.65, 0.76, 1.29], [1.80, 0.98, 1.44], [1.25, 0.77, 1.4]];
+  b.add(n, 8, 0, (i, o, a) => {
+    const t = ts[i];
+    const rem = Math.max(1 - t, 0);
+    let rad = RIBBON_RADIUS * Math.pow(rem, 0.90);
+    const ang0 = TAU * RIBBON_TURNS * t + 0.35;
+    const z0 = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    const along = rng.beta(1.2, 2.0);
+    const drop = (0.28 + 0.42 * (1 - t)) * along;
+    rad += drop * 0.20 + rng.normal(0, 0.12 * Math.sqrt(1 - t));
+    const ang = ang0 + rng.normal(0, 0.023);
+    const z = z0 - drop + rng.normal(0, 0.10 * Math.sqrt(1 - t));
+    pickColor(rng, pal, null, C);
+    const k = rng.uniform(0.24, 0.68);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = z;
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.042, 0.095);
+  });
+});
+
+/* 9 — matching strand joining the crown to the star */
+layer('树冠丝带', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const n = b.n(2100);
+  const ts = sampleHelix(rng, n, 0.81, 1);
+  const pal = [[3.35, 2.73, 1.25], [3.55, 2.86, 1.42]];
+  b.add(n, 2, 0, (i, o, a) => {
+    const t = ts[i];
+    const rem = Math.max(1 - t, 0);
+    const r0 = RIBBON_RADIUS * Math.pow(rem, 0.90);
+    const ang0 = TAU * RIBBON_TURNS * t + 0.35 + Math.PI;
+    const z0 = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    const wid = ribbonWidth(t);
+    const rad = r0 + rng.normal(0, 0.014 * Math.sqrt(1 - t));
+    const z = z0 + rng.uniform(-0.50, 0.50) * wid;
+    pickColor(rng, pal, null, C);
+    const fade = Math.min(1, Math.max(0, (t - 0.81) / 0.075));
+    const k = 0.72 * fade;
+    a[o] = rad * Math.cos(ang0);
+    a[o + 1] = rad * Math.sin(ang0);
+    a[o + 2] = z;
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.048, 0.087);
+  });
+});
+
+/* 10 — translucent rose tree volume */
+layer('玫瑰色树体', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[1.6, 0.85, 1.38], [1.9, 1.04, 1.55], [1.12, 0.78, 1.32]];
+  b.add(b.n(31000), 3, 0, (i, o, a) => {
+    const t = rng.beta(1.2, 1.65) * 0.96;
+    const maxr = RIBBON_RADIUS * Math.pow(Math.max(1 - t, 0), 0.90);
+    const ang = rng.uniform(0, TAU);
+    const rad = maxr * Math.sqrt(rng.uniform(0.035, 1));
+    pickColor(rng, pal, null, C);
+    const k = rng.uniform(0.24, 0.70);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.040, 0.096);
+  });
+});
+
+/* 11 — medium round pearls */
+layer('珍珠灯球', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[3.1, 2.72, 2.97], [3.45, 3.14, 3.27], [3.2, 2.13, 2.77], [3.2, 2.63, 1.6]];
+  const w = [0.33, 0.31, 0.28, 0.08];
+  const n = b.n(650);
+  b.add(n, 11, () => rng.uniform(0.15, 0.8), (i, o, a) => {
+    const t = rng.beta(1.20, 2.10) * 0.93;
+    const maxr = RIBBON_RADIUS * Math.pow(Math.max(1 - t, 0), 0.90);
+    const ang = rng.uniform(0, TAU);
+    const rad = maxr * Math.sqrt(rng.uniform(0.04, 0.96));
+    pickColor(rng, pal, w, C);
+    let size = rng.uniform(0.16, 0.33);
+    if (rng.next() < 0.055) size = rng.uniform(0.34, 0.44);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = size;
+  });
+});
+
+/* 12 — twinkling sparkle lights */
+layer('闪烁灯饰', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[3.7, 3.2, 3.5], [3.9, 2.92, 1.6], [3.8, 2.3, 3.0]];
+  b.add(b.n(150), 10, () => rng.uniform(0.2, 1.3), (i, o, a) => {
+    const t = rng.beta(1.2, 1.8) * 0.92;
+    let rad = RIBBON_RADIUS * Math.pow(Math.max(1 - t, 0), 0.90);
+    rad *= rng.uniform(0.45, 1.03);
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, null, C);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = RIBBON_BOTTOM + RIBBON_SPAN * t;
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = rng.uniform(0.33, 0.60);
+  });
+});
+
+/* 13 — low flares on the ground plane */
+layer('地面星火', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[3.2, 2.61, 1.48], [3.5, 2.78, 1.4], [3.5, 1.92, 2.8]];
+  const w = [0.45, 0.30, 0.25];
+  b.add(b.n(130), 10, () => rng.uniform(0.2, 1.2), (i, o, a) => {
+    const rad = rng.uniform(3.5, 15);
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, w, C);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.uniform(0.05, 0.18);
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = rng.uniform(0.24, 0.48);
+  });
+});
+
+/* 14 — distant stars */
+layer('远景繁星', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[1.9, 1.52, 0.85], [2.30, 1.97, 1.28], [2.2, 1.25, 1.85]];
+  const w = [0.43, 0.32, 0.25];
+  b.add(b.n(12500), 4, 0, (i, o, a) => {
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.40, 1.20);
+    a[o] = rng.uniform(-45, 45);
+    a[o + 1] = rng.uniform(-45, 45);
+    a[o + 2] = rng.uniform(-7, 33);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.090, 0.216);
+  });
+});
+
+/* 15 — visible falling snow */
+layer('漫天飞雪', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[2.65, 2.20, 1.3], [2.95, 2.66, 1.95], [2.80, 1.75, 2.40]];
+  const w = [0.42, 0.32, 0.26];
+  b.add(b.n(2600), 5, () => rng.uniform(0.45, 1.15), (i, o, a) => {
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.62, 1.28);
+    a[o] = rng.uniform(-18, 18);
+    a[o + 1] = rng.uniform(-18, 18);
+    a[o + 2] = rng.uniform(-4, 27);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.1125, 0.275);
+  });
+});
+
+/* 16 — very few large defocused bokeh */
+layer('散景光斑', function (b) {
+  const rng = b.rng, C = [0, 0, 0];
+  const pal = [[0.50, 0.40, 0.19], [0.44, 0.34, 0.20], [0.47, 0.23, 0.37]];
+  const w = [0.42, 0.32, 0.26];
+  b.add(b.n(65), 12, () => rng.uniform(0.35, 0.85), (i, o, a) => {
+    pickColor(rng, pal, w, C);
+    a[o] = rng.uniform(-16, 16);
+    a[o + 1] = rng.uniform(-10, 12);
+    a[o + 2] = rng.uniform(-3, 20);
+    a[o + 3] = C[0]; a[o + 4] = C[1]; a[o + 5] = C[2];
+    a[o + 6] = rng.uniform(0.50, 1.12);
+  });
+});
+
+/* 17 — extra ground grains (separate RNG stream) */
+layer('地面碎钻', function (b) {
+  const rng = b.rng2, C = [0, 0, 0];
+  const pal = [[3.40, 2.65, 1.45], [3.55, 3.00, 1.85], [3.40, 1.80, 2.70]];
+  const w = [0.44, 0.30, 0.26];
+  b.add(b.n(11000), 13, 0, (i, o, a) => {
+    const rad = Math.sqrt(rng.uniform(3.8 * 3.8, 16.5 * 16.5));
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.65, 1.10);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.uniform(0.025, 0.10);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.105, 0.220);
+  });
+});
+
+/* 18 — sparse outer disk */
+layer('外圈微光', function (b) {
+  const rng = b.rng2, C = [0, 0, 0];
+  const pal = [[1.85, 1.46, 0.78], [2.0, 1.64, 1.0], [1.95, 1.08, 1.62]];
+  const w = [0.44, 0.30, 0.26];
+  b.add(b.n(15000), 0, 0, (i, o, a) => {
+    const rad = Math.sqrt(rng.uniform(3.2 * 3.2, 16.6 * 16.6));
+    const ang = rng.uniform(0, TAU);
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.20, 0.58);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = rng.normal(0.025, 0.04);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.055, 0.110);
+  });
+});
+
+/* 19 — extra far stars */
+layer('额外星野', function (b) {
+  const rng = b.rng2, C = [0, 0, 0];
+  const pal = [[2.20, 1.80, 1.14], [2.60, 2.30, 1.62], [2.40, 1.50, 2.10]];
+  const w = [0.43, 0.32, 0.25];
+  b.add(b.n(5000), 4, 0, (i, o, a) => {
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.45, 1.20);
+    a[o] = rng.uniform(-45, 45);
+    a[o + 1] = rng.uniform(-45, 45);
+    a[o + 2] = rng.uniform(-7, 33);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.090, 0.216);
+  });
+});
+
+/* 20 — extra mid-distance snow */
+layer('飘雪补光', function (b) {
+  const rng = b.rng2, C = [0, 0, 0];
+  const pal = [[2.80, 2.35, 1.45], [3.05, 2.75, 2.05], [2.95, 1.90, 2.55]];
+  const w = [0.42, 0.32, 0.26];
+  b.add(b.n(1040), 5, () => rng.uniform(0.45, 1.15), (i, o, a) => {
+    pickColor(rng, pal, w, C);
+    const k = rng.uniform(0.62, 1.28);
+    a[o] = rng.uniform(-18, 18);
+    a[o + 1] = rng.uniform(-18, 18);
+    a[o + 2] = rng.uniform(-4, 27);
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.1125, 0.275);
+  });
+});
+
+/* 21 — sky dust feathering the disk into the night */
+layer('天幕星尘', function (b) {
+  const rng = b.rng2, C = [0, 0, 0];
+  const pal = [[2.80, 2.20, 1.28], [2.85, 2.45, 1.65], [2.65, 1.50, 2.20]];
+  const w = [0.45, 0.30, 0.25];
+  b.add(b.n(5000), 14, () => rng.uniform(0.20, 0.65), (i, o, a) => {
+    const rad = Math.sqrt(rng.uniform(49, 484));
+    const ang = rng.uniform(0, TAU);
+    const z = rng.exponential(1.0) + 0.08;
+    const edge = Math.min(1, Math.max(0, (rad - 10.0) / 13.0));
+    const fade = (1 - edge * edge * (3 - 2 * edge)) * Math.exp(-z * 0.13);
+    pickColor(rng, pal, w, C);
+    const k = fade * rng.uniform(0.30, 0.72);
+    a[o] = rad * Math.cos(ang);
+    a[o + 1] = rad * Math.sin(ang);
+    a[o + 2] = z;
+    a[o + 3] = C[0] * k; a[o + 4] = C[1] * k; a[o + 5] = C[2] * k;
+    a[o + 6] = rng.uniform(0.085, 0.205);
+  });
+});
+
+function finalizeScene(b) {
+  const total = b.count;
+  const all = new Float32Array(total * 10);
+  let offset = 0;
+  for (let k = 0; k < b.blocks.length; k++) {
+    const blk = b.blocks[k];
+    all.set(blk, offset);
+    offset += blk.length;
+  }
+  b.blocks.length = 0;
+
+  // Fade and gently spread the outer ground disk.
+  for (let i = 0; i < total; i++) {
+    const o = i * 10;
+    const kind = all[o + 8] | 0;
+    const z = all[o + 2];
+    if (kind === 0 || kind === 13 || ((kind === 7 || kind === 10) && z < 0.25)) {
+      const x = all[o], y = all[o + 1];
+      const rad = Math.hypot(x, y);
+      const e = Math.min(1, Math.max(0, (rad - 10.5) / 6.5));
+      const fade = 1 - e * e * (3 - 2 * e);
+      all[o + 3] *= fade; all[o + 4] *= fade; all[o + 5] *= fade;
+      const spread = 0.10 * Math.pow(Math.max(rad - 10, 0), 2);
+      const s = 1 + spread / Math.max(rad, 1e-4);
+      all[o] = x * s; all[o + 1] = y * s;
+    }
+  }
+  return all;
+}
+
+function buildAll(quality, seed) {
+  const b = new SceneBuilder(quality, seed);
+  for (const step of LAYER_STEPS) step.build(b);
+  return finalizeScene(b);
+}
+/* ==== SCENE-GENERATOR-END ==== */
+
+/* =====================================================================
+   SHADERS
+   ===================================================================== */
+const PARTICLE_VS = `#version 300 es
+precision highp float;
+uniform mat4 u_mvp;
+uniform float u_time;
+uniform float u_pixel_scale;
+uniform float u_max_point;
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_color;
+layout(location = 2) in float a_size;
+layout(location = 3) in float a_phase;
+layout(location = 4) in float a_kind;
+layout(location = 5) in float a_speed;
+out vec3 v_color;
+out float v_phase;
+out float v_speed;
+flat out int v_kind;
+void main() {
+  int kind = int(a_kind + 0.5);
+  vec3 p = a_pos;
+  if (kind == 5 || kind == 12) {
+    p.z = mod(a_pos.z - u_time * a_speed + 38.0, 29.0) - 4.0;
+    p.x += sin(u_time * 0.39 + a_phase) * 0.85;
+    p.y += cos(u_time * 0.28 + a_phase * 0.81) * 0.48;
+  } else if (kind == 1 || kind == 2 || kind == 3 || kind == 7 || kind == 8 || kind == 10 || kind == 11) {
+    float a = u_time * ((p.z < 0.40) ? 0.014 : 0.065);
+    p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
+    float taper = clamp((9.50 - p.z) / 2.5, 0.0, 1.0);
+    p.xy += 0.012 * taper * vec2(sin(u_time * 1.2 + a_phase), cos(u_time * 1.1 + a_phase));
+  } else if (kind == 0 || kind == 13 || kind == 14) {
+    float a = u_time * 0.014;
+    p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
+    if (kind == 14) {
+      p.z += 0.13 * sin(u_time * a_speed + a_phase);
+      p.xy += 0.18 * vec2(sin(u_time * 0.19 + a_phase), cos(u_time * 0.17 + a_phase));
+    }
+  }
+  vec4 clip = u_mvp * vec4(p, 1.0);
+  gl_Position = clip;
+  float sz = a_size * u_pixel_scale / max(clip.w, 0.1);
+  if (kind == 6) sz *= 1.0 + 0.11 * sin(u_time * 3.4 + a_phase);
+  if (kind == 0) sz *= 1.36;
+  if (kind == 13) sz *= 1.15;
+  if (kind == 1) sz *= 1.12;
+  if (kind == 5) sz *= 1.25;
+  float max_size = 12.0;
+  if (kind == 6) max_size = 96.0;
+  else if (kind == 12) max_size = 52.0;
+  else if (kind == 5) max_size = 16.0;
+  else if (kind == 13) max_size = 10.0;
+  else if (kind == 11 || kind == 10) max_size = 24.0;
+  else if (kind == 4 || kind == 7) max_size = 9.0;
+  gl_PointSize = clamp(sz, 1.5, min(max_size, u_max_point));
+  v_color = a_color;
+  float axis_w = (u_mvp * vec4(0.0, 0.0, p.z, 1.0)).w;
+  float facing = clamp((axis_w - clip.w) / max(length(p.xy), 0.05), -1.0, 1.0);
+  if (kind == 1 || kind == 2 || kind == 8) {
+    v_color *= 0.48 + 0.52 * smoothstep(-0.65, 0.65, facing);
+  } else if (kind == 3 || kind == 11) {
+    v_color *= 0.78 + 0.22 * smoothstep(-0.65, 0.65, facing);
+  }
+  v_phase = a_phase;
+  v_speed = a_speed;
+  v_kind = kind;
+}`;
+
+const PARTICLE_FS = `#version 300 es
+precision highp float;
+uniform float u_time;
+uniform float u_density_normalizer;
+in vec3 v_color;
+in float v_phase;
+in float v_speed;
+flat in int v_kind;
+out vec4 frag;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  float rr = dot(p, p);
+  if (rr > 1.0) discard;
+  float glow = 0.0;
+  if (v_kind == 0) {
+    glow = 0.68 * exp(-rr * 15.0) + 0.012 * exp(-rr * 3.0);
+  } else if (v_kind == 1) {
+    glow = 0.90 * exp(-rr * 14.0) + 0.035 * exp(-rr * 3.0);
+  } else if (v_kind == 2) {
+    glow = 1.10 * exp(-rr * 18.0) + 0.020 * exp(-rr * 3.0);
+  } else if (v_kind == 3) {
+    glow = 0.85 * exp(-rr * 13.0) + 0.020 * exp(-rr * 2.5);
+  } else if (v_kind == 4) {
+    glow = 0.90 * exp(-rr * 12.0) + 0.018 * exp(-rr * 3.0);
+  } else if (v_kind == 5) {
+    float a = v_phase * 1.9;
+    vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
+    float diamond = 1.0 - smoothstep(0.32, 0.63, abs(q.x) + 0.80 * abs(q.y));
+    float shape = fract(v_phase * 3.34) > 0.82 ? diamond : exp(-rr * 9.0);
+    glow = 0.60 * exp(-rr * 10.0) + 0.18 * shape;
+  } else if (v_kind == 6) {
+    glow = 0.95 * exp(-rr * 7.0) + 0.025 * exp(-rr * 2.0);
+  } else if (v_kind == 7) {
+    float cross = exp(-abs(p.x) * 24.0) * exp(-abs(p.y) * 2.8)
+                + exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 2.8);
+    glow = 1.15 * exp(-rr * 25.0) + 0.075 * cross;
+  } else if (v_kind == 8) {
+    glow = 0.70 * exp(-rr * 12.0) + 0.045 * exp(-rr * 2.8);
+  } else if (v_kind == 10) {
+    float rays = exp(-abs(p.x) * 30.0) * exp(-abs(p.y) * 2.4)
+               + exp(-abs(p.y) * 30.0) * exp(-abs(p.x) * 2.4);
+    glow = 0.90 * exp(-rr * 35.0) + 0.20 * rays;
+  } else if (v_kind == 11) {
+    glow = 0.95 * exp(-rr * 9.0) + 0.07 * exp(-rr * 2.7);
+  } else if (v_kind == 12) {
+    glow = 0.25 * (1.0 - smoothstep(0.55, 1.0, sqrt(rr))) + 0.18 * exp(-rr * 3.0);
+  } else if (v_kind == 13) {
+    glow = 0.95 * exp(-rr * 12.0) + 0.012 * exp(-rr * 2.5);
+  } else if (v_kind == 14) {
+    glow = 0.90 * exp(-rr * 12.0) + 0.015 * exp(-rr * 3.0);
+  }
+  float pulse = 0.84 + 0.16 * sin(u_time * (1.5 + v_speed) + v_phase * 7.2);
+  if (v_kind == 4) {
+    pulse = 0.70 + 0.30 * pow(0.5 + 0.5 * sin(u_time * 2.3 + v_phase * 6.8), 3.0);
+  } else if (v_kind == 10) {
+    pulse = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(u_time * (1.4 + v_speed) + v_phase), 5.0);
+  } else if (v_kind == 11) {
+    pulse = 0.80 + 0.20 * sin(u_time * (1.1 + v_speed) + v_phase);
+  } else if (v_kind == 6 || v_kind == 12) {
+    pulse = 0.95 + 0.05 * sin(u_time * 1.3 + v_phase);
+  }
+  float gain = 0.46;
+  if      (v_kind == 1) gain = 0.31;
+  else if (v_kind == 2) gain = 0.36;
+  else if (v_kind == 3) gain = 0.40;
+  else if (v_kind == 4) gain = 1.05;
+  else if (v_kind == 5) gain = 0.58;
+  else if (v_kind == 6) gain = 0.75;
+  else if (v_kind == 7) gain = 0.85;
+  else if (v_kind == 8) gain = 0.30;
+  else if (v_kind == 10) gain = 1.10;
+  else if (v_kind == 11) gain = 0.78;
+  else if (v_kind == 12) gain = 0.45;
+  else if (v_kind == 13) gain = 0.70;
+  else if (v_kind == 14) gain = 0.75;
+  vec3 emission = v_color * glow;
+  if (v_kind == 11) emission += vec3(1.0, 0.94, 0.95) * 0.50 * exp(-rr * 40.0);
+  float normalization = v_kind == 6 ? 1.0 : u_density_normalizer;
+  frag = vec4(emission * pulse * gain * normalization, 1.0);
+}`;
+
+const RIBBON_VS = `#version 300 es
+precision highp float;
+uniform mat4 u_mvp;
+uniform float u_time;
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_color;
+layout(location = 2) in float a_edge;
+layout(location = 3) in float a_progress;
+out vec3 v_color;
+out float v_edge;
+out float v_progress;
+void main() {
+  vec3 p = a_pos;
+  float a = u_time * 0.065;
+  p.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xy;
+  vec4 clip = u_mvp * vec4(p, 1.0);
+  gl_Position = clip;
+  v_edge = a_edge;
+  float axis_w = (u_mvp * vec4(0.0, 0.0, p.z, 1.0)).w;
+  float facing = clamp((axis_w - clip.w) / max(length(p.xy), 0.05), -1.0, 1.0);
+  v_color = a_color * (0.48 + 0.52 * smoothstep(-0.65, 0.65, facing));
+  v_progress = a_progress;
+}`;
+
+const RIBBON_FS = `#version 300 es
+precision highp float;
+uniform float u_time;
+in vec3 v_color;
+in float v_edge;
+in float v_progress;
+out vec4 frag;
+void main() {
+  float center = pow(max(0.0, 1.0 - abs(v_edge)), 0.80);
+  float shimmer = 0.84 + 0.16 * sin(v_progress * 200.0 - u_time * 1.6);
+  float envelope = smoothstep(0.0, 0.018, v_progress) * (1.0 - smoothstep(0.97, 1.0, v_progress));
+  float intensity = 0.045 * center * shimmer * envelope;
+  frag = vec4(v_color * intensity, intensity);
+}`;
+
+const STAR_VS = `#version 300 es
+precision highp float;
+uniform mat4 u_vp;
+uniform mat4 u_view;
+uniform vec3 u_center;
+uniform float u_radius;
+layout(location = 0) in vec2 a_quad;
+out vec2 v_p;
+void main() {
+  vec4 vc = u_view * vec4(u_center, 1.0);
+  vc.xy += a_quad * u_radius;
+  gl_Position = u_vp * vc;
+  v_p = a_quad;
+}`;
+
+const STAR_FS = `#version 300 es
+precision highp float;
+uniform float u_time;
+in vec2 v_p;
+out vec4 frag;
+
+float star5SD(vec2 p) {
+  // Solid 10-vertex star polygon: exact distance to the outline plus ray-cast
+  // inside test.  No seams through the centre.
+  float d2 = 1e6;
+  bool inside = false;
+  for (int i = 0; i < 10; i++) {
+    float a = 1.57079632679 + float(i) * 0.62831853072;
+    float r = (i % 2 == 0) ? 0.83 : 0.3818;
+    vec2 vi = vec2(cos(a), sin(a)) * r;
+    float a2 = a + 0.62831853072;
+    float r2 = ((i + 1) % 2 == 0) ? 0.83 : 0.3818;
+    vec2 vj = vec2(cos(a2), sin(a2)) * r2;
+    vec2 e = vj - vi;
+    vec2 w = p - vi;
+    float t = clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+    vec2 q = w - e * t;
+    d2 = min(d2, dot(q, q));
+    if ((vi.y > p.y) != (vj.y > p.y)) {
+      float xint = vi.x + (p.y - vi.y) * (vj.x - vi.x) / (vj.y - vi.y);
+      if (p.x < xint) inside = !inside;
+    }
+  }
+  float sd = sqrt(d2);
+  return inside ? -sd : sd;
+}
+
+void main() {
+  vec2 p = v_p * 1.6;
+  float sd = star5SD(p);
+  sd -= 0.006;
+  float aa = max(fwidth(sd), 0.006);
+  float coverage = 1.0 - smoothstep(-aa, aa, sd);
+  float center = exp(-dot(p, p) * 6.0);
+  vec3 champagne = vec3(3.55, 2.26, 0.75);
+  vec3 warm_white = vec3(9.5, 8.6, 6.8);
+  vec3 body = mix(champagne, warm_white, center) * coverage;
+  float halo = exp(-max(sd, 0.0) * 7.0) * (1.0 - coverage) * 0.32;
+  vec3 glow = vec3(1.25, 0.88, 0.42) * halo;
+  glow += vec3(1.0, 0.87, 0.55) * 0.12 * exp(-dot(p, p) * 3.0) * (1.0 - coverage);
+  glow *= 1.0 - smoothstep(1.30, 1.60, length(p));
+  float pulse = 0.96 + 0.04 * sin(u_time * 1.7);
+  frag = vec4((body + glow) * pulse, 1.0);
+}`;
+
+const QUAD_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const EXTRACT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_scene;
+uniform float u_threshold;
+in vec2 v_uv;
+out vec4 frag;
+void main() {
+  vec3 c = texture(u_scene, v_uv).rgb;
+  frag = vec4(max(c - vec3(u_threshold), vec3(0.0)), 1.0);
+}`;
+
+const BLUR_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_step;
+in vec2 v_uv;
+out vec4 frag;
+void main() {
+  vec3 c = texture(u_tex, v_uv).rgb * 0.2270270;
+  c += texture(u_tex, v_uv + u_step * 1.3846154).rgb * 0.3162162;
+  c += texture(u_tex, v_uv - u_step * 1.3846154).rgb * 0.3162162;
+  c += texture(u_tex, v_uv + u_step * 3.2307692).rgb * 0.0702703;
+  c += texture(u_tex, v_uv - u_step * 3.2307692).rgb * 0.0702703;
+  frag = vec4(c, 1.0);
+}`;
+
+const COMPOSITE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_scene;
+uniform sampler2D u_bloom;
+uniform float u_bloom_strength;
+uniform float u_exposure;
+uniform float u_aspect;
+in vec2 v_uv;
+out vec4 frag;
+void main() {
+  vec3 hdr = texture(u_scene, v_uv).rgb + texture(u_bloom, v_uv).rgb * u_bloom_strength;
+  vec3 color = vec3(1.0) - exp(-max(hdr, vec3(0.0)) * u_exposure);
+  color = pow(color, vec3(1.05));
+  vec2 uv = (v_uv - 0.5) * vec2(u_aspect, 1.0);
+  vec3 sky = vec3(0.006, 0.004, 0.006)
+           + vec3(0.013, 0.007, 0.004) * exp(-dot(uv, uv) * 1.3);
+  vec2 fc = uv - vec2(0.0, -0.34);
+  float haze = exp(-((fc.x * fc.x) / 0.21 + (fc.y * fc.y) / 0.045));
+  sky += vec3(0.028, 0.015, 0.007) * haze;
+  float vig = 1.0 - 0.25 * smoothstep(0.28, 1.32, length(uv));
+  frag = vec4((color + sky) * vig, 1.0);
+}`;
+
+const TEXT_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 a_pos;
+layout(location = 1) in vec2 a_uv;
+out vec2 v_uv;
+void main() {
+  v_uv = a_uv;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const TEXT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_text;
+uniform float u_time;
+uniform vec2 u_texel;
+in vec2 v_uv;
+out vec4 frag;
+void main() {
+  float a = texture(u_text, v_uv).a;
+  float halo = 0.0;
+  for (int dx = -1; dx <= 1; dx++) {
+    for (int dy = -1; dy <= 1; dy++) {
+      halo = max(halo, texture(u_text, v_uv + vec2(float(dx), float(dy)) * u_texel * 2.0).a);
+    }
+  }
+  float shimmer = 0.97 + 0.03 * sin(u_time * 0.9 + v_uv.x * 7.0);
+  vec3 pastel = mix(vec3(0.98, 0.92, 0.99), vec3(1.0, 0.76, 0.91), v_uv.x);
+  float alpha = clamp(a + 0.16 * halo * (1.0 - a), 0.0, 1.0);
+  frag = vec4(pastel * shimmer, alpha);
+}`;
+
+const BLESS_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_text;
+uniform float u_time;
+uniform float u_alpha;
+in vec2 v_uv;
+out vec4 frag;
+void main() {
+  vec4 c = texture(u_text, v_uv);
+  float shimmer = 0.97 + 0.03 * sin(u_time * 0.9 + v_uv.x * 7.0);
+  frag = vec4(c.rgb * shimmer, c.a * u_alpha);
+}`;
+
+/* =====================================================================
+   MATH
+   ===================================================================== */
+const FOV = 47 * Math.PI / 180;
+
+function perspective(fov, aspect, near, far) {
+  const f = 1 / Math.tan(fov / 2);
+  const nf = 1 / (near - far);
+  const m = new Float32Array(16);
+  m[0] = f / aspect;
+  m[5] = f;
+  m[10] = (far + near) * nf;
+  m[11] = -1;
+  m[14] = 2 * far * near * nf;
+  return m;
+}
+
+function mat4Mul(a, b) {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k];
+      out[c * 4 + r] = s;
+    }
+  }
+  return out;
+}
+
+function cameraMatrices(aspect, dist, yaw, pitch, targetZ) {
+  const tx = 0, ty = 0, tz = targetZ === undefined ? 4.1 : targetZ;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const ex = tx + dist * cp * Math.cos(yaw);
+  const ey = ty + dist * cp * Math.sin(yaw);
+  const ez = tz + dist * sp;
+
+  let fx = tx - ex, fy = ty - ey, fz = tz - ez;
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+
+  // right = normalize(cross(forward, [0,0,1]))
+  let rx = fy, ry = -fx, rz = 0;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  rx /= rl; ry /= rl; rz /= rl;
+
+  // up = cross(right, forward)
+  const ux = ry * fz - rz * fy;
+  const uy = rz * fx - rx * fz;
+  const uz = rx * fy - ry * fx;
+
+  const view = new Float32Array(16);
+  view[0] = rx; view[4] = ry; view[8] = rz; view[12] = -(rx * ex + ry * ey + rz * ez);
+  view[1] = ux; view[5] = uy; view[9] = uz; view[13] = -(ux * ex + uy * ey + uz * ez);
+  view[2] = -fx; view[6] = -fy; view[10] = -fz; view[14] = fx * ex + fy * ey + fz * ez;
+  view[15] = 1;
+
+  const proj = perspective(FOV, aspect, 0.1, 180);
+  const vp = mat4Mul(proj, view);
+  return { view, proj, vp, eye: [ex, ey, ez] };
+}
+
+/* =====================================================================
+   RIBBON MESH
+   ===================================================================== */
+function buildSilkRibbon(samples) {
+  samples = samples || 1800;
+  const verts = new Float32Array(samples * 2 * 2 * 8);
+  const indices = new Uint32Array((samples - 1) * 6 * 2);
+  let vp = 0, ip = 0;
+  for (let track = 0; track < 2; track++) {
+    const base = track === 0 ? [1.05, 0.55, 0.79] : [0.65, 0.47, 0.66];
+    for (let i = 0; i < samples; i++) {
+      const t = i / (samples - 1);
+      const rem = Math.max(1 - t, 0);
+      const r = RIBBON_RADIUS * Math.pow(rem, 0.90);
+      const ang = TAU * RIBBON_TURNS * t + 0.35 + 0.018 * track * (1 - t);
+      const z = RIBBON_BOTTOM + RIBBON_SPAN * t;
+      const wid = ribbonWidth(t) * (track === 0 ? 1 : 0.65);
+      const slope = -0.90 * RIBBON_RADIUS / RIBBON_SPAN * Math.pow(Math.max(1 - t, 1e-4), -0.10);
+      const col = crownTint([base[0], base[1], base[2]], t);
+      for (let side = 0; side < 2; side++) {
+        const sign = side === 0 ? -1 : 1;
+        const rr = r + sign * wid * slope;
+        verts[vp++] = rr * Math.cos(ang);
+        verts[vp++] = rr * Math.sin(ang);
+        verts[vp++] = z + sign * wid;
+        verts[vp++] = col[0];
+        verts[vp++] = col[1];
+        verts[vp++] = col[2];
+        verts[vp++] = sign;
+        verts[vp++] = t;
+      }
+    }
+    const offset = track * samples * 2;
+    for (let i = 0; i < samples - 1; i++) {
+      const k = offset + i * 2;
+      indices[ip++] = k; indices[ip++] = k + 1; indices[ip++] = k + 2;
+      indices[ip++] = k + 2; indices[ip++] = k + 1; indices[ip++] = k + 3;
+    }
+  }
+  return { verts, indices };
+}
+
+/* =====================================================================
+   RENDERER
+   ===================================================================== */
+class TreeRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    if (!gl) throw new Error('WebGL2 is not available in this browser.');
+    this.gl = gl;
+    this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+    this.maxPoint = range && range[1] ? range[1] : 64;
+    this.count = 0;
+    this.density = 1;
+
+    const glc = this.gl;
+    this.progParticles = this.program(PARTICLE_VS, PARTICLE_FS, 'particles');
+    this.progRibbon = this.program(RIBBON_VS, RIBBON_FS, 'ribbon');
+    this.progStar = this.program(STAR_VS, STAR_FS, 'star');
+    this.progExtract = this.program(QUAD_VS, EXTRACT_FS, 'extract');
+    this.progBlur = this.program(QUAD_VS, BLUR_FS, 'blur');
+    this.progComposite = this.program(QUAD_VS, COMPOSITE_FS, 'composite');
+    this.progText = this.program(TEXT_VS, TEXT_FS, 'text');
+    this.progBlessing = this.program(TEXT_VS, BLESS_FS, 'blessing');
+
+    // fullscreen quad
+    this.quadVAO = glc.createVertexArray();
+    glc.bindVertexArray(this.quadVAO);
+    const qb = glc.createBuffer();
+    glc.bindBuffer(glc.ARRAY_BUFFER, qb);
+    glc.bufferData(glc.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), glc.STATIC_DRAW);
+    glc.enableVertexAttribArray(0);
+    glc.vertexAttribPointer(0, 2, glc.FLOAT, false, 0, 0);
+
+    // star billboard quad
+    this.starVAO = glc.createVertexArray();
+    glc.bindVertexArray(this.starVAO);
+    const sb = glc.createBuffer();
+    glc.bindBuffer(glc.ARRAY_BUFFER, sb);
+    glc.bufferData(glc.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), glc.STATIC_DRAW);
+    glc.enableVertexAttribArray(0);
+    glc.vertexAttribPointer(0, 2, glc.FLOAT, false, 0, 0);
+
+    // text quad
+    this.textVAO = glc.createVertexArray();
+    glc.bindVertexArray(this.textVAO);
+    this.textVBO = glc.createBuffer();
+    glc.bindBuffer(glc.ARRAY_BUFFER, this.textVBO);
+    glc.bufferData(glc.ARRAY_BUFFER, new Float32Array(16), glc.DYNAMIC_DRAW);
+    glc.enableVertexAttribArray(0);
+    glc.vertexAttribPointer(0, 2, glc.FLOAT, false, 16, 0);
+    glc.enableVertexAttribArray(1);
+    glc.vertexAttribPointer(1, 2, glc.FLOAT, false, 16, 8);
+    glc.bindVertexArray(null);
+
+    this.ribbon = buildSilkRibbon(1800);
+    this.ribbonVAO = this.makeRibbonVAO();
+    this.caption = this.makeCaption();
+    this.blessingDesktop = this.makeBlessing('desktop');
+    this.blessingMobile = this.makeBlessing('mobile');
+
+    this.particleVAO = null;
+    this.particleVBO = null;
+    this.targets = null;
+    this.dummyTex = this.makeDummyTexture();
+
+    this.width = 0; this.height = 0;
+    glc.disable(glc.DEPTH_TEST);
+    glc.disable(glc.CULL_FACE);
+    glc.clearColor(0, 0, 0, 1);
+  }
+
+  program(vsSrc, fsSrc, name) {
+    const gl = this.gl;
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s);
+        throw new Error('Shader "' + name + '" failed: ' + log);
+      }
+      return s;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error('Program "' + name + '" failed: ' + gl.getProgramInfoLog(p));
+    }
+    const uniforms = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p, i);
+      uniforms[info.name] = gl.getUniformLocation(p, info.name);
+    }
+    return { p, u: uniforms };
+  }
+
+  makeDummyTexture() {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  makeTarget(w, h, fmt) {
+    const gl = this.gl;
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (fmt === 'hdr') {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { tex, fbo, w, h, ok };
+  }
+
+  rebuildTargets() {
+    const gl = this.gl;
+    if (this.targets) {
+      const t = this.targets;
+      for (const key of ['scene', 'a', 'b']) {
+        if (t[key]) { gl.deleteTexture(t[key].tex); gl.deleteFramebuffer(t[key].fbo); }
+      }
+    }
+    const w = Math.max(2, this.width), h = Math.max(2, this.height);
+    let fmt = this.hdr ? 'hdr' : 'ldr';
+    let scene = this.makeTarget(w, h, fmt);
+    if (!scene.ok && this.hdr) {
+      this.hdr = false;
+      fmt = 'ldr';
+      gl.deleteTexture(scene.tex);
+      gl.deleteFramebuffer(scene.fbo);
+      scene = this.makeTarget(w, h, fmt);
+    }
+    const bw = Math.max(1, Math.floor(w / 4)), bh = Math.max(1, Math.floor(h / 4));
+    const a = this.makeTarget(bw, bh, fmt);
+    const b = this.makeTarget(bw, bh, fmt);
+    const bloomOK = this.hdr && scene.ok && a.ok && b.ok;
+    this.targets = { scene, a, b, bw, bh, bloomOK };
+  }
+
+  makeRibbonVAO() {
+    const gl = this.gl;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, this.ribbon.verts, gl.STATIC_DRAW);
+    const stride = 8 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, stride, 28);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.ribbon.indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: this.ribbon.indices.length };
+  }
+
+  makeCaption() {
+    const gl = this.gl;
+    const text = 'Merry Christmas';
+    const fontPx = 108;
+    const font = 'italic ' + fontPx + 'px "Segoe Script","Snell Roundhand","Apple Chancery","Brush Script MT","URW Chancery L",cursive';
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d');
+    ctx.font = font;
+    const m = ctx.measureText(text);
+    const pad = fontPx * 0.45;
+    c.width = Math.ceil(m.width + pad * 2);
+    c.height = Math.ceil(fontPx * 1.55);
+    ctx.font = font;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.width / 2, c.height / 2);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { tex, w: c.width, h: c.height };
+  }
+
+  makeBlessing(layout) {
+    const gl = this.gl;
+    const desktop = layout === 'desktop';
+    const W = desktop ? 420 : 340;
+    const H = desktop ? 245 : 150;
+    const S = 2;
+    const c = document.createElement('canvas');
+    c.width = W * S;
+    c.height = H * S;
+    const ctx = c.getContext('2d');
+    ctx.scale(S, S);
+    ctx.textBaseline = 'alphabetic';
+
+    // Soft scrim keeps the blessing readable over the galaxy.
+    const scrim = ctx.createRadialGradient(W * 0.55, H * 0.48, 8, W * 0.55, H * 0.48, Math.max(W, H) * 0.62);
+    scrim.addColorStop(0, 'rgba(6,3,9,0.34)');
+    scrim.addColorStop(0.55, 'rgba(6,3,9,0.15)');
+    scrim.addColorStop(1, 'rgba(6,3,9,0)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+
+    const gold = ctx.createLinearGradient(0, 0, W, 0);
+    gold.addColorStop(0, '#ffe3bd');
+    gold.addColorStop(0.55, '#ffe9d6');
+    gold.addColorStop(1, '#ffa8d2');
+
+    const cn = '"KaiTi","STKaiti","Kaiti SC","Songti SC","Noto Serif SC","SimSun","Microsoft YaHei",serif';
+
+    ctx.shadowColor = 'rgba(255,150,180,0.55)';
+
+    if (desktop) {
+      const x = W - 26;
+      ctx.textAlign = 'right';
+
+      ctx.font = '500 11px "Segoe UI",sans-serif';
+      ctx.fillStyle = 'rgba(255,214,170,0.76)';
+      ctx.shadowBlur = 8;
+      ctx.fillText('A  B L E S S I N G  F O R', x, 40);
+
+      ctx.font = '600 48px ' + cn;
+      ctx.fillStyle = gold;
+      ctx.shadowBlur = 22;
+      ctx.fillText('陈澳', x, 100);
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,205,165,0.42)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 132, 122);
+      ctx.lineTo(x, 122);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,215,170,0.92)';
+      ctx.beginPath();
+      ctx.arc(x - 140, 122, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 12;
+      ctx.font = '400 21px ' + cn;
+      ctx.fillStyle = 'rgba(255,242,232,0.94)';
+      ctx.fillText('愿星光落进你的梦里', x, 160);
+      ctx.fillText('平安喜乐 · 万事胜意', x, 190);
+
+      ctx.font = '400 12px "Segoe UI Symbol","Segoe UI",sans-serif';
+      ctx.fillStyle = 'rgba(255,214,170,0.70)';
+      ctx.shadowBlur = 10;
+      ctx.fillText('✦    ✦    ✦', x, 222);
+    } else {
+      const x = W / 2;
+      ctx.textAlign = 'center';
+
+      ctx.font = '600 30px ' + cn;
+      ctx.fillStyle = gold;
+      ctx.shadowBlur = 18;
+      ctx.fillText('致 陈澳', x, 46);
+
+      ctx.font = '400 15px ' + cn;
+      ctx.fillStyle = 'rgba(255,242,232,0.94)';
+      ctx.shadowBlur = 10;
+      ctx.fillText('愿星光落进你的梦里', x, 80);
+      ctx.fillText('平安喜乐 · 万事胜意', x, 104);
+
+      ctx.font = '400 10px "Segoe UI Symbol","Segoe UI",sans-serif';
+      ctx.fillStyle = 'rgba(255,214,170,0.70)';
+      ctx.shadowBlur = 8;
+      ctx.fillText('✦   ✦   ✦', x, 134);
+    }
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return { tex, w: c.width, h: c.height };
+  }
+
+  setScene(data, quality) {
+    const gl = this.gl;
+    if (this.particleVBO) gl.deleteBuffer(this.particleVBO);
+    if (this.particleVAO) gl.deleteVertexArray(this.particleVAO);
+    this.particleVBO = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.particleVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const stride = 10 * 4;
+    const attrs = [[0, 3, 0], [1, 3, 12], [2, 1, 24], [3, 1, 28], [4, 1, 32], [5, 1, 36]];
+    for (const [loc, size, off] of attrs) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+    }
+    gl.bindVertexArray(null);
+    this.particleVAO = vao;
+    this.count = data.length / 10;
+    this.density = 1 / (QUALITY_SCALE[quality] || 1);
+    this.dataBytes = data.byteLength;
+  }
+
+  resize(cssW, cssH, dpr) {
+    if (!cssW || !cssH) return;
+    const maxPixels = 4.2e6;
+    let w = Math.round(cssW * dpr);
+    let h = Math.round(cssH * dpr);
+    if (w * h > maxPixels) {
+      const s = Math.sqrt(maxPixels / (w * h));
+      w = Math.round(w * s);
+      h = Math.round(h * s);
+    }
+    const maxTex = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE);
+    if (w > maxTex) { h = Math.round(h * maxTex / w); w = maxTex; }
+    if (w === this.width && h === this.height) return;
+    this.cssWidth = cssW;
+    this.cssHeight = cssH;
+    this.width = w; this.height = h;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.rebuildTargets();
+  }
+
+  render(time, cam, opts) {
+    const gl = this.gl;
+    const w = this.width, h = this.height;
+    if (!w || !h || !this.count) return;
+    const aspect = w / h;
+    const m = cameraMatrices(aspect, cam.dist, cam.yaw, cam.pitch);
+    const pixelScale = h * 0.5 / Math.tan(FOV / 2);
+    const T = this.targets;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.scene.fbo);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.disable(gl.DEPTH_TEST);
+
+    // particles
+    let P = this.progParticles;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.u_mvp, false, m.vp);
+    gl.uniform1f(P.u.u_time, time);
+    gl.uniform1f(P.u.u_pixel_scale, pixelScale);
+    gl.uniform1f(P.u.u_max_point, this.maxPoint);
+    gl.uniform1f(P.u.u_density_normalizer, this.density);
+    gl.bindVertexArray(this.particleVAO);
+    gl.drawArrays(gl.POINTS, 0, this.count);
+
+    // silk ribbon
+    P = this.progRibbon;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.u_mvp, false, m.vp);
+    gl.uniform1f(P.u.u_time, time);
+    gl.bindVertexArray(this.ribbonVAO.vao);
+    gl.drawElements(gl.TRIANGLES, this.ribbonVAO.count, gl.UNSIGNED_INT, 0);
+
+    // five-point star billboard
+    P = this.progStar;
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.u_vp, false, m.vp);
+    gl.uniformMatrix4fv(P.u.u_view, false, m.view);
+    gl.uniform3f(P.u.u_center, 0, 0, 9.93);
+    gl.uniform1f(P.u.u_radius, 1.296);
+    gl.uniform1f(P.u.u_time, time);
+    gl.bindVertexArray(this.starVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // bloom
+    gl.disable(gl.BLEND);
+    if (T.bloomOK) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.a.fbo);
+      gl.viewport(0, 0, T.bw, T.bh);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      P = this.progExtract;
+      gl.useProgram(P.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, T.scene.tex);
+      gl.uniform1i(P.u.u_scene, 0);
+      gl.uniform1f(P.u.u_threshold, 0.57);
+      gl.bindVertexArray(this.quadVAO);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      for (let pass = 0; pass < 2; pass++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.b.fbo);
+        gl.viewport(0, 0, T.bw, T.bh);
+        P = this.progBlur;
+        gl.useProgram(P.p);
+        gl.bindTexture(gl.TEXTURE_2D, T.a.tex);
+        gl.uniform1i(P.u.u_tex, 0);
+        gl.uniform2f(P.u.u_step, 1 / T.bw, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, T.a.fbo);
+        gl.viewport(0, 0, T.bw, T.bh);
+        gl.bindTexture(gl.TEXTURE_2D, T.b.tex);
+        gl.uniform2f(P.u.u_step, 0, 1 / T.bh);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+
+    // composite
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    P = this.progComposite;
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, T.scene.tex);
+    gl.uniform1i(P.u.u_scene, 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, T.bloomOK ? T.a.tex : this.dummyTex);
+    gl.uniform1i(P.u.u_bloom, 1);
+    gl.uniform1f(P.u.u_bloom_strength, T.bloomOK ? opts.bloom : 0);
+    gl.uniform1f(P.u.u_exposure, opts.exposure);
+    gl.uniform1f(P.u.u_aspect, aspect);
+    gl.bindVertexArray(this.quadVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // caption
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const compact = (this.cssWidth || w) < 700;
+    const capFrac = compact ? 0.50 : 0.26;
+    const scale = Math.min(1.0, (w * capFrac) / this.caption.w);
+    const pw = this.caption.w * scale;
+    const ph = this.caption.h * scale;
+    const px = w * (compact ? 0.07 : 0.071);
+    const py = h * (compact ? 0.075 : 0.172);
+    const x0 = -1 + 2 * px / w, x1 = -1 + 2 * (px + pw) / w;
+    const y0 = 1 - 2 * (py + ph) / h, y1 = 1 - 2 * py / h;
+    const verts = new Float32Array([
+      x0, y0, 0, 0,
+      x1, y0, 1, 0,
+      x0, y1, 0, 1,
+      x1, y1, 1, 1
+    ]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.textVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
+    P = this.progText;
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.caption.tex);
+    gl.uniform1i(P.u.u_text, 0);
+    gl.uniform1f(P.u.u_time, time);
+    gl.uniform2f(P.u.u_texel, 1 / this.caption.w, 1 / this.caption.h);
+    gl.bindVertexArray(this.textVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // blessing beside the tree (bottom-centre on portrait screens)
+    const aspectNow = (this.cssWidth || w) / (this.cssHeight || h);
+    const compactBlessing = aspectNow < 0.95 || (this.cssWidth || w) < 700;
+    const btex = compactBlessing ? this.blessingMobile : this.blessingDesktop;
+    let bw = w * (compactBlessing ? 0.86 : 0.26);
+    let bh = bw * btex.h / btex.w;
+    if (compactBlessing && bh > h * 0.23) {
+      const k = (h * 0.23) / bh;
+      bw *= k;
+      bh *= k;
+    }
+    let bx, by;
+    if (compactBlessing) {
+      bx = (w - bw) / 2;
+      by = h - bh - h * 0.085;
+    } else {
+      bx = w * 0.935 - bw;
+      by = h * 0.32;
+    }
+    const bx0 = -1 + 2 * bx / w, bx1 = -1 + 2 * (bx + bw) / w;
+    const by0 = 1 - 2 * (by + bh) / h, by1 = 1 - 2 * by / h;
+    const bverts = new Float32Array([
+      bx0, by0, 0, 0,
+      bx1, by0, 1, 0,
+      bx0, by1, 0, 1,
+      bx1, by1, 1, 1
+    ]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.textVBO);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, bverts);
+    let blessingAlpha = Math.min(1, Math.max(0, (time - 0.35) / 1.2));
+    blessingAlpha = blessingAlpha * blessingAlpha * (3 - 2 * blessingAlpha);
+    P = this.progBlessing;
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, btex.tex);
+    gl.uniform1i(P.u.u_text, 0);
+    gl.uniform1f(P.u.u_time, time);
+    gl.uniform1f(P.u.u_alpha, blessingAlpha);
+    gl.bindVertexArray(this.textVAO);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+}
+
+/* =====================================================================
+   APP
+   ===================================================================== */
+const canvas = document.getElementById('scene');
+const loadingEl = document.getElementById('loading');
+const loadFill = document.getElementById('loadFill');
+const loadStep = document.getElementById('loadStep');
+const fatalEl = document.getElementById('fatal');
+const fatalMsg = document.getElementById('fatalMsg');
+const toastEl = document.getElementById('toast');
+const helpWrap = document.getElementById('helpWrap');
+const hintEl = document.getElementById('hint');
+const qLabel = document.getElementById('qLabel');
+
+const state = {
+  time: 0,
+  auto: true,
+  exposure: 0.90,
+  bloom: 0.44,
+  quality: defaultQuality(),
+  building: false,
+  ready: false,
+  dragging: false
+};
+
+const cam = { yaw: -Math.PI / 2, pitch: 0.43, dist: 23, targetDist: 23 };
+const CAM_DEFAULT = { yaw: -Math.PI / 2, pitch: 0.43, dist: 23 };
+
+let renderer = null;
+let toastTimer = 0;
+let hintTimer = 0;
+let idleTimer = 0;
+let lastFrame = 0;
+let failed = false;
+
+function defaultQuality() {
+  const small = Math.min(window.screen.width, window.screen.height) < 720;
+  const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (mobile || small) return 'low';
+  return 'medium';
+}
+
+function qualityText(q) { return q === 'low' ? '低' : q === 'high' ? '高' : '中'; }
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900);
+}
+
+function showFatal(msg) {
+  failed = true;
+  fatalMsg.innerHTML = msg;
+  fatalEl.classList.add('show');
+  loadingEl.classList.add('hide');
+}
+
+function setProgress(frac, label) {
+  loadFill.style.width = Math.round(frac * 100) + '%';
+  if (label) loadStep.textContent = label;
+}
+
+function nextFrame() {
+  return new Promise(resolve => requestAnimationFrame(() => resolve()));
+}
+
+async function buildScene(quality) {
+  if (state.building) return;
+  state.building = true;
+  state.ready = false;
+  loadingEl.classList.remove('hide');
+  setProgress(0.02, '正在点亮星河…');
+  try {
+    const builder = new SceneBuilder(quality, 2026);
+    const steps = LAYER_STEPS.length;
+    for (let i = 0; i < steps; i++) {
+      LAYER_STEPS[i].build(builder);
+      setProgress(0.03 + 0.88 * (i + 1) / steps, LAYER_STEPS[i].label);
+      await nextFrame();
+      await nextFrame();
+    }
+    setProgress(0.94, '汇聚星尘…');
+    await nextFrame();
+    const data = finalizeScene(builder);
+    setProgress(0.98, '上传粒子…');
+    await nextFrame();
+    renderer.setScene(data, quality);
+    setProgress(1, 'Merry Christmas');
+    await new Promise(r => setTimeout(r, 380));
+  } finally {
+    state.building = false;
+    state.ready = true;
+    lastFrame = 0;
+    loadingEl.classList.add('hide');
+  }
+}
+
+function resize() {
+  if (!renderer) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.resize(canvas.clientWidth, canvas.clientHeight, dpr);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!renderer || !state.ready || state.building) { lastFrame = now; return; }
+  const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.08) : 0.016;
+  lastFrame = now;
+  state.time += dt;
+
+  if (state.auto && !state.dragging) cam.yaw += dt * 0.065;
+  cam.dist += (cam.targetDist - cam.dist) * Math.min(1, dt * 10);
+
+  renderer.render(state.time, cam, state);
+}
+
+function resetCamera(showToast) {
+  cam.yaw = CAM_DEFAULT.yaw;
+  cam.pitch = CAM_DEFAULT.pitch;
+  cam.targetDist = CAM_DEFAULT.dist;
+  if (showToast) toast('视角已重置');
+}
+
+function saveScreenshot() {
+  if (!renderer || !state.ready) return;
+  renderer.render(state.time, cam, state);
+  const stamp = new Date();
+  const p = n => String(n).padStart(2, '0');
+  const name = 'Pink-Gold-Christmas-Tree_' + stamp.getFullYear() + p(stamp.getMonth() + 1) + p(stamp.getDate()) +
+    '_' + p(stamp.getHours()) + p(stamp.getMinutes()) + p(stamp.getSeconds()) + '.png';
+  if (canvas.toBlob) {
+    canvas.toBlob(blob => {
+      if (!blob) { toast('截图失败，请重试'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      canvas.classList.add('flash');
+      setTimeout(() => canvas.classList.remove('flash'), 480);
+      toast('已保存 ' + name);
+    }, 'image/png');
+  }
+}
+
+function setAuto(on) {
+  state.auto = on;
+  const btn = document.querySelector('[data-action="auto"]');
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  toast(on ? '自动旋转已开启' : '自动旋转已暂停');
+}
+
+function toggleHelp(show) {
+  const next = show === undefined ? !helpWrap.classList.contains('show') : show;
+  helpWrap.classList.toggle('show', next);
+}
+
+function cycleQuality() {
+  if (state.building) return;
+  const order = ['low', 'medium', 'high'];
+  const idx = (order.indexOf(state.quality) + 1) % order.length;
+  const q = order[idx];
+  state.quality = q;
+  qLabel.textContent = qualityText(q);
+  buildScene(q).catch(err => handleError(err));
+  toast('画质：' + qualityText(q));
+}
+
+function handleError(err) {
+  console.error(err);
+  showFatal('渲染初始化失败。<br><code>' + String(err && err.message ? err.message : err).replace(/</g, '&lt;') + '</code>');
+}
+
+/* ---------- input ---------- */
+const pointers = new Map();
+let lastPoint = null;
+let pinchStart = 0;
+let pinchDist = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  if (pointers.size === 1) {
+    state.dragging = true;
+    lastPoint = { x: e.clientX, y: e.clientY };
+    canvas.classList.add('dragging');
+    wake();
+  } else if (pointers.size === 2) {
+    const pts = [...pointers.values()];
+    pinchStart = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    pinchDist = cam.targetDist;
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1 && state.dragging && lastPoint) {
+    const dx = e.clientX - lastPoint.x;
+    const dy = e.clientY - lastPoint.y;
+    cam.yaw -= dx * 0.006;
+    cam.pitch = Math.min(1.12, Math.max(-0.08, cam.pitch + dy * 0.0045));
+    lastPoint = { x: e.clientX, y: e.clientY };
+    wake();
+  } else if (pointers.size === 2 && pinchStart > 0) {
+    const pts = [...pointers.values()];
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    cam.targetDist = Math.min(36, Math.max(13, pinchDist * (pinchStart / Math.max(d, 1))));
+    wake();
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size === 0) {
+    state.dragging = false;
+    lastPoint = null;
+    canvas.classList.remove('dragging');
+  } else if (pointers.size === 1) {
+    const p = [...pointers.values()][0];
+    lastPoint = { x: p.x, y: p.y };
+  }
+  pinchStart = 0;
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.targetDist = Math.min(36, Math.max(13, cam.targetDist * Math.exp(e.deltaY * 0.0012)));
+  wake();
+}, { passive: false });
+
+canvas.addEventListener('dblclick', () => resetCamera(true));
+
+window.addEventListener('keydown', e => {
+  if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+  const k = e.key;
+  if (k === ' ') {
+    e.preventDefault();
+    if (!state.building) setAuto(!state.auto);
+  } else if (k === 'r' || k === 'R') {
+    resetCamera(true);
+  } else if (k === 's' || k === 'S') {
+    saveScreenshot();
+  } else if (k === 'h' || k === 'H' || k === '?') {
+    toggleHelp();
+  } else if (k === 'f' || k === 'F') {
+    toggleFullscreen();
+  } else if (k === '-' || k === '_') {
+    state.exposure = Math.max(0.2, state.exposure - 0.08);
+    toast('亮度 ' + state.exposure.toFixed(2));
+  } else if (k === '=' || k === '+') {
+    state.exposure = Math.min(1.5, state.exposure + 0.08);
+    toast('亮度 ' + state.exposure.toFixed(2));
+  } else if (k === '[') {
+    state.bloom = Math.max(0, state.bloom - 0.06);
+    toast('辉光 ' + state.bloom.toFixed(2));
+  } else if (k === ']') {
+    state.bloom = Math.min(1, state.bloom + 0.06);
+    toast('辉光 ' + state.bloom.toFixed(2));
+  } else if (k === 'Escape') {
+    toggleHelp(false);
+  }
+});
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => toast('全屏不可用'));
+    }
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen();
+  }
+}
+
+document.querySelectorAll('[data-action]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.action;
+    if (action === 'auto') setAuto(!state.auto);
+    else if (action === 'reset') resetCamera(true);
+    else if (action === 'shot') saveScreenshot();
+    else if (action === 'quality') cycleQuality();
+    else if (action === 'full') toggleFullscreen();
+    else if (action === 'help') toggleHelp();
+    else if (action === 'close-help') toggleHelp(false);
+    btn.blur();
+  });
+});
+
+helpWrap.addEventListener('click', e => {
+  if (e.target === helpWrap) toggleHelp(false);
+});
+
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!helpWrap.classList.contains('show')) document.body.classList.add('idle');
+  }, 4800);
+}
+window.addEventListener('pointermove', wake, { passive: true });
+window.addEventListener('pointerdown', wake, { passive: true });
+window.addEventListener('keydown', wake);
+
+/* ---------- boot ---------- */
+function boot() {
+  qLabel.textContent = qualityText(state.quality);
+  try {
+    renderer = new TreeRenderer(canvas);
+  } catch (err) {
+    handleError(err);
+    return;
+  }
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    showFatal('WebGL 上下文已丢失。<br>请刷新页面重新点亮星河。');
+  }, false);
+  resize();
+  window.addEventListener('resize', () => { resize(); });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => resize()).observe(canvas);
+  }
+  requestAnimationFrame(frame);
+  buildScene(state.quality).catch(err => handleError(err));
+  wake();
+
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => hintEl.classList.add('hidden'), 11000);
+
+  window.PINK_GOLD = {
+    reset: resetCamera,
+    screenshot: saveScreenshot,
+    setQuality: q => {
+      if (state.building) return;
+      state.quality = q; qLabel.textContent = qualityText(q);
+      buildScene(q).catch(err => handleError(err));
+    },
+    toggleAuto: () => setAuto(!state.auto),
+    state, cam, renderer
+  };
+}
+
+setTimeout(boot, 60);
+})();
+</script>
+</body>
+</html>
